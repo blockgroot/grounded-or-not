@@ -16,7 +16,7 @@ MIN_OVERLAP = 0.3
 STOP_WORDS = frozenset(
     "a an the and or but of for to from in on at by with as "
     "is are was were be been being it its this that these those "
-    "you your we our can may will must".split()
+    "you your we our can may will must yes sure".split()
 )
 NUMBER_WORDS = dict(zip(
     "one two three four five six seven eight nine ten eleven twelve".split(),
@@ -113,6 +113,9 @@ def check(reference: str, answer: str) -> List[Dict[str, object]]:
     results = []
 
     for claim in split_claims(answer):
+        claim_words = _content_words(claim)
+        if not claim_words:
+            continue
         claim_normalized = _normalize(claim)
         if claim_normalized in normalized:
             index = normalized.index(claim_normalized)
@@ -124,7 +127,6 @@ def check(reference: str, answer: str) -> List[Dict[str, object]]:
             })
             continue
 
-        claim_words = _content_words(claim)
         scores = [_overlap(claim_words, passage_words) for passage_words in words]
         best = max(range(len(scores)), key=scores.__getitem__) if scores else None
         related = (

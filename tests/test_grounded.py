@@ -106,6 +106,17 @@ class GroundingTests(unittest.TestCase):
         self.assertEqual(result["verdict"], "not_supported")
         self.assertIsNone(result["reference_excerpt"])
 
+    def test_filler_sentences_are_dropped(self):
+        reference = "Sure. Customers pay return shipping costs."
+        results = check(reference, "Yes! Sure. Customers pay return shipping costs.")
+        self.assertEqual([result["claim"] for result in results], [
+            "Customers pay return shipping costs."
+        ])
+        self.assertEqual(results[0]["verdict"], "supported")
+        self.assertEqual(check(reference, "Yes! Sure."), [])
+        # A negation is meaningful, even as a standalone reply.
+        self.assertEqual(len(check(reference, "No!")), 1)
+
 
 class CliTests(unittest.TestCase):
     def run_cli(self, *args, cwd=None):
