@@ -50,10 +50,15 @@ class GroundingTests(unittest.TestCase):
                         self.assertIn(result["reference_excerpt"], reference)
 
     def test_small_but_meaningful_changes_are_not_supported(self):
-        pairs = [
+        contradictions = [
             ("Returns are accepted within 30 days.", "Returns are accepted within 90 days."),
             ("Returns are accepted.", "Returns are not accepted."),
             ("Returns are not accepted.", "Returns are accepted."),
+        ]
+        for reference, answer in contradictions:
+            with self.subTest(answer=answer):
+                self.assertEqual(check(reference, answer)[0]["verdict"], "contradicted")
+        pairs = [
             ("Unused items can be returned.", "Items can be returned."),
             ("Customers pay return shipping costs.", "Customers pay return shipping costs unless the item is damaged."),
             ("Refunds are available if a receipt is provided.", "Refunds are available."),
@@ -63,6 +68,13 @@ class GroundingTests(unittest.TestCase):
         for reference, answer in pairs:
             with self.subTest(answer=answer):
                 self.assertNotEqual(check(reference, answer)[0]["verdict"], "supported")
+
+    def test_number_only_in_answer_is_an_unverified_added_detail(self):
+        reference = "Refunds are issued to the original payment method."
+        for number in ("five", "5"):
+            with self.subTest(number=number):
+                answer = "Refunds are issued to the original payment method within {} business days.".format(number)
+                self.assertEqual(check(reference, answer)[0]["verdict"], "uncertain")
 
     def test_case_and_spacing_are_ignored(self):
         result = check("Customers pay return shipping costs.", "CUSTOMERS  pay return shipping costs")
