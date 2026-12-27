@@ -73,13 +73,14 @@ Tests run all five examples, require contradiction flags for related number and 
 
 ## Known failures (measured)
 
-These results were produced by running the checker. The first three use `examples/policy.txt`; the last uses the explicitly shown reference so it reproduces the short-fee regression case.
+These results were produced by running the checker. The bundled-policy rows use `examples/policy.txt`; the short-fee row uses its explicitly shown reference.
 
 | Reference | Answer | Actual verdict | What goes wrong |
 | --- | --- | --- | --- |
 | Bundled policy | Return shipping is free. | `uncertain` | Misses a contradiction expressed through meaning rather than numbers or explicit negation. |
 | Bundled policy | You can return unused items within 30 days of delivery. | `uncertain` | A faithful paraphrase is not recognized as supported. |
 | Bundled policy | Unused items cannot be returned after 30 days of delivery. | `contradicted` | False positive: the restriction is consistent with the return window, but the polarity rule ignores “after” versus “within.” |
+| Bundled policy | Unused items can be returned within 30 days of delivery and no one pays a fee. | `contradicted` | Treats “no” in the added fee clause as a polarity conflict with the return-window sentence; it does not track which clause the negation modifies. |
 | The fee is $3.50. | The fee is $350. | `not_supported` | Misses the numerical contradiction because only one content word, “fee,” is shared; relatedness requires two. |
 
 Reproduce the rows from the project directory:
@@ -94,6 +95,7 @@ cases = [
     (policy, "Return shipping is free."),
     (policy, "You can return unused items within 30 days of delivery."),
     (policy, "Unused items cannot be returned after 30 days of delivery."),
+    (policy, "Unused items can be returned within 30 days of delivery and no one pays a fee."),
     ("The fee is $3.50.", "The fee is $350."),
 ]
 for reference, answer in cases:
@@ -111,6 +113,9 @@ PY
 
 **One thing I would change:** add a context-aware entailment stage that compares each claim against its surrounding policy paragraph, using a local model. I would first build a small human-labeled evaluation set with paraphrases, exceptions, contradictions, and quantities to measure whether it improves coverage without increasing false support.
 
-## Development
+## How I built it
 
-Built with Codex. The core is a callable function and CLI, three original cases, automated checks, and documented tradeoffs. Small extensions add heuristic contradiction flags, two more cases, and explicit required-fact omission checking; semantic entailment remains out of scope.
+Codex proposed a dependency-free Python CLI with exact-match support and word-overlap retrieval.
+I pushed back on grouping contradictions with paraphrases and asked for number and negation checks.
+I kept exact-match support because a lexical rule cannot reliably distinguish a paraphrase from a dropped qualifier.
+Review then caught the “No.” and extra-number regressions; Codex reproduced them with failing tests, fixed them separately, and measured the remaining failures.
