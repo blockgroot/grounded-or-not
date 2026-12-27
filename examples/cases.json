@@ -16,5 +16,17 @@
     "answer": "Unused items can be returned within 30 days of delivery. Refunds are issued to the original payment method within five business days. Every purchase includes a lifetime repair warranty.",
     "expected_verdicts": ["supported", "uncertain", "not_supported"],
     "note": "The return window is supported; the refund claim adds an unstated deadline; the warranty has no evidence. Uncertain means the checker cannot verify the whole refund claim."
+  },
+  {
+    "name": "contradicts",
+    "answer": "Final-sale items can be returned. Unused items can be returned within 90 days of delivery.",
+    "expected_verdicts": ["contradicted", "contradicted"],
+    "note": "The first claim reverses the final-sale restriction; the second changes the return window from 30 to 90 days."
+  },
+  {
+    "name": "off_topic",
+    "answer": "Our store opens at 9am on weekdays.",
+    "expected_verdicts": ["not_supported"],
+    "note": "The policy covers returns and refunds, not store opening hours."
   }
 ]

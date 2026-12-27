@@ -36,7 +36,7 @@ class GroundingTests(unittest.TestCase):
             with self.subTest(answer=answer):
                 self.assertEqual(check(reference, answer)[0]["verdict"], "uncertain")
 
-    def test_three_examples(self):
+    def test_examples(self):
         reference = (ROOT / "examples/policy.txt").read_text(encoding="utf-8")
         cases = json.loads((ROOT / "examples/cases.json").read_text(encoding="utf-8"))
         for case in cases:
@@ -129,7 +129,7 @@ class CliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             result = self.run_cli("--examples", cwd=directory)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(json.loads(result.stdout)), 3)
+        self.assertEqual(len(json.loads(result.stdout)), 5)
 
     def test_file_inputs_produce_json(self):
         result = self.run_cli(

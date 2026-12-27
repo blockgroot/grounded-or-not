@@ -165,7 +165,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", type=Path, help="UTF-8 reference text file")
     parser.add_argument("--answer", type=Path, help="UTF-8 answer text file")
-    parser.add_argument("--examples", action="store_true", help="run the three bundled examples")
+    parser.add_argument("--examples", action="store_true", help="run the five bundled examples")
     args = parser.parse_args()
     if args.examples and (args.reference or args.answer):
         parser.error("use --examples by itself")
