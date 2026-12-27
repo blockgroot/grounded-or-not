@@ -152,6 +152,33 @@ class CliTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["summary"], {
             "supported": 1, "not_supported": 1, "uncertain": 1, "contradicted": 0
         })
+        self.assertNotIn("missing_required", json.loads(result.stdout))
+
+    def test_required_facts_check_mentions_not_correctness(self):
+        # Covers a contradicted fact, an uncertain fact, and an exact match.
+        answer = (
+            "Unused items can be returned within 90 days of delivery. "
+            "Refunds are issued to the original payment method within five business days. "
+            "Customers pay return shipping costs."
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            answer_file = Path(directory) / "answer.txt"
+            required_file = Path(directory) / "required.txt"
+            answer_file.write_text(answer, encoding="utf-8")
+            required_file.write_text(
+                (ROOT / "examples/policy.txt").read_text(encoding="utf-8") + "\n \n",
+                encoding="utf-8",
+            )
+            result = self.run_cli(
+                "--reference", str(ROOT / "examples/policy.txt"),
+                "--answer", str(answer_file), "--required", str(required_file),
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["missing_required"], ["Final-sale items cannot be returned."])
+        self.assertEqual(output["summary"], {
+            "supported": 1, "not_supported": 0, "uncertain": 1, "contradicted": 1
+        })
 
     def test_invalid_arguments_and_missing_file(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -161,6 +188,8 @@ class CliTests(unittest.TestCase):
                 ["--reference", missing],
                 ["--examples", "--answer", missing],
                 ["--reference", missing, "--answer", missing],
+                ["--reference", str(ROOT / "examples/policy.txt"),
+                 "--answer", str(ROOT / "examples/answer.txt"), "--required", missing],
             ]
             for command in commands:
                 with self.subTest(command=command):

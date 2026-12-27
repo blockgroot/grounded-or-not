@@ -7,7 +7,7 @@ import sys
 import unicodedata
 from decimal import Decimal
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 
 VERDICTS = ("supported", "not_supported", "uncertain", "contradicted")
@@ -150,41 +150,56 @@ def check(reference: str, answer: str) -> List[Dict[str, object]]:
     return results
 
 
-def report(reference: str, answer: str) -> Dict[str, object]:
+def report(reference: str, answer: str, required: Optional[List[str]] = None) -> Dict[str, object]:
     claims = check(reference, answer)
-    return {
+    output = {
         "claims": claims,
         "summary": {
             verdict: sum(claim["verdict"] == verdict for claim in claims)
             for verdict in VERDICTS
         },
     }
+    if required is not None:
+        missing = []
+        for fact in required:
+            if not fact.strip():
+                continue
+            matches = check(reference=answer, answer=fact)
+            # A contradiction still addresses the fact; this checks omissions,
+            # not correctness. No result (e.g. filler) cannot establish coverage.
+            if not matches or any(match["verdict"] == "not_supported" for match in matches):
+                missing.append(fact.strip())
+        output["missing_required"] = missing
+    return output
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", type=Path, help="UTF-8 reference text file")
     parser.add_argument("--answer", type=Path, help="UTF-8 answer text file")
+    parser.add_argument("--required", type=Path, help="UTF-8 file with one required fact per line")
     parser.add_argument("--examples", action="store_true", help="run the five bundled examples")
     args = parser.parse_args()
     if args.examples and (args.reference or args.answer):
-        parser.error("use --examples by itself")
+        parser.error("use --examples without --reference or --answer")
     if not args.examples and not (args.reference and args.answer):
         parser.error("provide both --reference and --answer, or use --examples")
 
     try:
+        required = args.required.read_text(encoding="utf-8").splitlines() if args.required else None
         if args.examples:
             examples_dir = Path(__file__).resolve().parent / "examples"
             reference = (examples_dir / "policy.txt").read_text(encoding="utf-8")
             cases = json.loads((examples_dir / "cases.json").read_text(encoding="utf-8"))
             output = [
-                {"name": case["name"], **report(reference, case["answer"])}
+                {"name": case["name"], **report(reference, case["answer"], required)}
                 for case in cases
             ]
         else:
             output = report(
                 args.reference.read_text(encoding="utf-8"),
                 args.answer.read_text(encoding="utf-8"),
+                required,
             )
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         print("error: {}".format(error), file=sys.stderr)

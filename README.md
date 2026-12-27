@@ -16,6 +16,8 @@ Check your own UTF-8 text files:
 python3 grounded.py --reference examples/policy.txt --answer examples/answer.txt
 ```
 
+Optionally append `--required required.txt` (one required fact per line) to include `missing_required` in the JSON. Blank lines are ignored. For each fact this calls `check(reference=answer, answer=fact)`; `supported`, `uncertain`, and `contradicted` all count as addressed, so this checks mention coverage rather than correctness. You can also use it with `--examples`.
+
 Output is JSON containing each claim, its verdict, a reference excerpt when available, a short reason, and verdict counts. A successful check exits with `0` regardless of verdict; invalid arguments or unreadable files exit with `2`.
 
 Or use the function:
@@ -105,10 +107,10 @@ PY
 - Sentence-sized claims are coarse. If one sentence combines supported and unsupported facts, the whole sentence remains unverified; the checker does not pinpoint the added phrase.
 - The splitter can mishandle unlisted abbreviations, abbreviations at the end of a sentence, wrapped lines, quotations, tables, and bullets. The intended input is short, self-contained prose sentences.
 - Context across sentences is not modeled. Headings, exceptions elsewhere, conflicting policy statements, quoted false statements, and pronouns can make even an exact sentence match misleading. `supported` is a match under the documented assumptions, not a guarantee of logical entailment.
-- Required-fact omissions are not checked: without the customer's question or a list of required facts, the checker does not know which policy details an answer needs.
+- Omission checking needs an explicit `--required` list; it does not infer what the customer's question requires. Related wording counts as coverage even if it contradicts the required fact, so review the grounding verdicts separately.
 
 **One thing I would change:** add a context-aware entailment stage that compares each claim against its surrounding policy paragraph, using a local model. I would first build a small human-labeled evaluation set with paraphrases, exceptions, contradictions, and quantities to measure whether it improves coverage without increasing false support.
 
 ## Development
 
-Built with Codex. The core is a callable function and CLI, three original cases, automated checks, and documented tradeoffs. Small extensions add heuristic contradiction flags and two more cases; semantic entailment remains out of scope.
+Built with Codex. The core is a callable function and CLI, three original cases, automated checks, and documented tradeoffs. Small extensions add heuristic contradiction flags, two more cases, and explicit required-fact omission checking; semantic entailment remains out of scope.
