@@ -25,7 +25,7 @@ NUMBER_WORDS = dict(zip(
 NEGATIONS = frozenset(
     "not no never cannot can't won't isn't aren't doesn't don't without".split()
 )
-ABBREVIATIONS = frozenset("e.g. i.e. etc. vs. mr. mrs. dr. no.".split())
+ABBREVIATIONS = frozenset("e.g. i.e. etc. vs. mr. mrs. dr.".split())
 
 
 def split_claims(text: str) -> List[str]:
@@ -114,9 +114,10 @@ def check(reference: str, answer: str) -> List[Dict[str, object]]:
 
     for claim in split_claims(answer):
         claim_words = _content_words(claim)
-        if not claim_words:
-            continue
         claim_normalized = _normalize(claim)
+        # Ignore a standalone reply, but keep 'no' inside substantive claims.
+        if not claim_words or claim_normalized.rstrip(".!?") == "no":
+            continue
         if claim_normalized in normalized:
             index = normalized.index(claim_normalized)
             results.append({

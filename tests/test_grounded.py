@@ -95,7 +95,6 @@ class GroundingTests(unittest.TestCase):
             "Mr. Smith pays return shipping costs.",
             "Mrs. Smith pays return shipping costs.",
             "Dr. Smith pays return shipping costs.",
-            "Order No. 12 is eligible.",
         ]
         for sentence in examples:
             with self.subTest(sentence=sentence):
@@ -108,6 +107,19 @@ class GroundingTests(unittest.TestCase):
         result = check(reference, "Customers pay all return shipping costs.")[0]
         self.assertEqual(result["verdict"], "uncertain")
         self.assertEqual(result["reference_excerpt"], "Customers pay return shipping costs.")
+
+    def test_no_reply_does_not_swallow_next_claim(self):
+        reference = (ROOT / "examples/policy.txt").read_text(encoding="utf-8")
+        for claim in (
+            "Final-sale items cannot be returned.",
+            "Unused items can be returned within 30 days of delivery.",
+        ):
+            with self.subTest(claim=claim):
+                answer = "No. " + claim
+                self.assertEqual(split_claims(answer), ["No.", claim])
+                results = check(reference, answer)
+                self.assertEqual([result["verdict"] for result in results], ["supported"])
+                self.assertEqual(results[0]["claim"], claim)
 
     def test_empty_inputs(self):
         self.assertEqual(check("Policy.", " \n "), [])
@@ -126,8 +138,7 @@ class GroundingTests(unittest.TestCase):
         ])
         self.assertEqual(results[0]["verdict"], "supported")
         self.assertEqual(check(reference, "Yes! Sure."), [])
-        # A negation is meaningful, even as a standalone reply.
-        self.assertEqual(len(check(reference, "No!")), 1)
+        self.assertEqual(check(reference, "No!"), [])
 
 
 class CliTests(unittest.TestCase):
