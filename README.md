@@ -4,7 +4,7 @@ A small, deterministic checker that compares an AI answer with a reference docum
 
 ## Run
 
-From this directory, run all three original examples with one command:
+From this directory, run all five examples with one command:
 
 ```sh
 python3 grounded.py --examples
@@ -36,22 +36,26 @@ print([result["verdict"] for result in results])
 | Verdict | Meaning |
 | --- | --- |
 | `supported` | The entire sentence matches a reference sentence, ignoring capitalization, whitespace, and an optional final period. |
+| `contradicted` | A related reference sentence has a different set of numbers, or only one side has negation. This is a heuristic flag, not semantic proof. |
 | `uncertain` | Related wording was found, but the whole claim could not be verified. The excerpt is a candidate for human review, not proof. |
 | `not_supported` | No sufficiently similar reference sentence was found. This is a lack-of-evidence result, not a claim that the statement is false. |
 
-Only `supported` counts as verified by this checker. Both other verdicts need review.
+Only `supported` counts as verified by this checker. All other verdicts need review.
 
 The bundled policy covers returns and refunds. The examples in `examples/cases.json` include:
 
 1. **Supported:** two statements taken directly from the policy.
 2. **Not supported:** invented warranty and gift-wrapping benefits.
 3. **Mixed:** a supported return window, a refund statement with an invented deadline, and an invented warranty. The deadline is intentionally `uncertain`: the checker finds the related refund sentence but cannot validate the added detail.
+4. **Contradicts:** an answer reverses the final-sale restriction and changes the return window from 30 to 90 days. Both claims are `contradicted`.
+5. **Off topic:** store opening hours are `not_supported` by a returns policy.
 
 ## Approach
 
-1. Split the answer and reference at sentence boundaries or newlines. Each resulting unit is treated as a claim. Compound sentences remain together so conditions are not casually detached from claims.
+1. Split the answer and reference at sentence boundaries or newlines, preserving common abbreviations (`e.g.`, `i.e.`, `etc.`, `vs.`, `Mr.`, `Mrs.`, `Dr.`, `No.`). Each resulting unit is treated as a claim. Compound sentences remain together so conditions are not casually detached from claims. Answer sentences with no content words, such as “Yes!” and “Sure.”, are dropped.
 2. Look for a complete normalized sentence match. Substring matches never establish support: “Items can be returned” is not automatically supported by “Unused items can be returned.” Numbers, negation, punctuation inside sentences, and word order are preserved.
-3. Otherwise retrieve the reference sentence with the highest Jaccard overlap of content-word sets, excluding common stop words. At least two shared content words and overlap of at least `0.3` produce `uncertain`; otherwise return `not_supported`. These are simple, uncalibrated retrieval heuristics, not confidence scores.
+3. Otherwise retrieve the reference sentence with the highest Jaccard overlap of content-word sets, excluding common stop words. At least two shared content words and overlap of at least `0.3` make the sentences related; otherwise return `not_supported`. These are simple, uncalibrated retrieval heuristics, not confidence scores.
+4. For related sentences, return `contradicted` if both contain numbers and their value sets differ, or if exactly one contains a negation. Numbers include digits, decimals, and words one through twelve; `three` and `3` are equivalent. Negations are `not`, `no`, `never`, `cannot`, `can't`, `won't`, `isn't`, `aren't`, `doesn't`, `don't`, and `without`; `can not` is normalized to `cannot` for this check. Reasons identify the signal and values. Otherwise return `uncertain`: a number present only in the answer is an added detail, not a number conflict.
 
 `supported` deliberately requires an exact normalized match: lexical similarity cannot reliably distinguish an acceptable paraphrase from a dropped qualifier, so precision takes priority over recall.
 
@@ -63,13 +67,43 @@ The comparison costs O(answer sentences × reference sentences), suitable for sm
 python3 -m unittest discover -s tests -v
 ```
 
-Tests run all three examples, guard against changed numbers, negation, missing conditions, added exceptions, and reversed roles being marked supported, and exercise the real CLI, including errors and running outside this directory.
+Tests run all five examples, require contradiction flags for related number and negation changes, preserve uncertainty for added numbers, and guard against missing conditions, added exceptions, and reversed roles being marked supported. They also cover abbreviations, filler removal, and the real CLI, including errors and running outside this directory.
+
+## Known failures (measured)
+
+These results were produced by running the checker. The first three use `examples/policy.txt`; the last uses the explicitly shown reference so it reproduces the short-fee regression case.
+
+| Reference | Answer | Actual verdict | What goes wrong |
+| --- | --- | --- | --- |
+| Bundled policy | Return shipping is free. | `uncertain` | Misses a contradiction expressed through meaning rather than numbers or explicit negation. |
+| Bundled policy | You can return unused items within 30 days of delivery. | `uncertain` | A faithful paraphrase is not recognized as supported. |
+| Bundled policy | Unused items cannot be returned after 30 days of delivery. | `contradicted` | False positive: the restriction is consistent with the return window, but the polarity rule ignores “after” versus “within.” |
+| The fee is $3.50. | The fee is $350. | `not_supported` | Misses the numerical contradiction because only one content word, “fee,” is shared; relatedness requires two. |
+
+Reproduce the rows from the project directory:
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+from grounded import check
+
+policy = Path("examples/policy.txt").read_text(encoding="utf-8")
+cases = [
+    (policy, "Return shipping is free."),
+    (policy, "You can return unused items within 30 days of delivery."),
+    (policy, "Unused items cannot be returned after 30 days of delivery."),
+    ("The fee is $3.50.", "The fee is $350."),
+]
+for reference, answer in cases:
+    print(check(reference, answer)[0]["verdict"], "—", answer)
+PY
+```
 
 ## Limits and what I would change
 
-- This is lexical matching, not a semantic fact checker. Valid paraphrases can be `uncertain` or `not_supported`. Contradictions and unrelated claims are not separate verdicts.
+- This is lexical matching, not a semantic fact checker. Number sets do not associate quantities with their roles, and negation presence does not model scope or double negatives. Both can cause false contradiction flags.
 - Sentence-sized claims are coarse. If one sentence combines supported and unsupported facts, the whole sentence remains unverified; the checker does not pinpoint the added phrase.
-- The splitter can mishandle abbreviations, wrapped lines, quotations, tables, and bullets. The intended input is short, self-contained prose sentences.
+- The splitter can mishandle unlisted abbreviations, abbreviations at the end of a sentence, wrapped lines, quotations, tables, and bullets. The intended input is short, self-contained prose sentences.
 - Context across sentences is not modeled. Headings, exceptions elsewhere, conflicting policy statements, quoted false statements, and pronouns can make even an exact sentence match misleading. `supported` is a match under the documented assumptions, not a guarantee of logical entailment.
 - Required-fact omissions are not checked: without the customer's question or a list of required facts, the checker does not know which policy details an answer needs.
 
@@ -77,4 +111,4 @@ Tests run all three examples, guard against changed numbers, negation, missing c
 
 ## Development
 
-Built with Codex. The scope is intentionally the core assignment: a callable function and CLI, three original cases, automated checks, and documented tradeoffs. The optional omission detector and semantic contradiction classifier were left out.
+Built with Codex. The core is a callable function and CLI, three original cases, automated checks, and documented tradeoffs. Small extensions add heuristic contradiction flags and two more cases; semantic entailment remains out of scope.
