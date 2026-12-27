@@ -5,17 +5,25 @@ import json
 import re
 import sys
 import unicodedata
+from decimal import Decimal
 from pathlib import Path
 from typing import Dict, List
 
 
-VERDICTS = ("supported", "not_supported", "uncertain")
+VERDICTS = ("supported", "not_supported", "uncertain", "contradicted")
 # This threshold retrieves possible evidence; it never establishes support.
 MIN_OVERLAP = 0.3
 STOP_WORDS = frozenset(
     "a an the and or but of for to from in on at by with as "
     "is are was were be been being it its this that these those "
     "you your we our can may will must".split()
+)
+NUMBER_WORDS = dict(zip(
+    "one two three four five six seven eight nine ten eleven twelve".split(),
+    range(1, 13),
+))
+NEGATIONS = frozenset(
+    "not no never cannot can't won't isn't aren't doesn't don't without".split()
 )
 
 
@@ -44,10 +52,43 @@ def _overlap(left: set, right: set) -> float:
     return len(left & right) / len(union) if union else 0.0
 
 
+def _numbers(text: str) -> set:
+    pattern = r"\b(?:\d+(?:\.\d+)?|" + "|".join(NUMBER_WORDS) + r")\b"
+    return {
+        Decimal(str(NUMBER_WORDS.get(token, token)))
+        for token in re.findall(pattern, text.casefold())
+    }
+
+
+def _negations(text: str) -> set:
+    text = re.sub(r"\bcan\s+not\b", "cannot", text.casefold().replace("’", "'"))
+    return set(re.findall(r"\b[a-z]+(?:'[a-z]+)?\b", text)) & NEGATIONS
+
+
+def _contradiction_reason(claim: str, passage: str) -> str:
+    """Signals for related sentences only; these do not model semantic scope."""
+    reasons = []
+    claim_numbers, passage_numbers = _numbers(claim), _numbers(passage)
+    if claim_numbers and passage_numbers and claim_numbers != passage_numbers:
+        claim_values = ", ".join(format(n.normalize(), "f") for n in sorted(claim_numbers))
+        passage_values = ", ".join(format(n.normalize(), "f") for n in sorted(passage_numbers))
+        reasons.append("Number differs: answer says {}; reference says {}.".format(
+            claim_values, passage_values
+        ))
+    claim_negations, passage_negations = _negations(claim), _negations(passage)
+    if bool(claim_negations) != bool(passage_negations):
+        reasons.append("Polarity differs: answer negation {}; reference negation {}.".format(
+            ", ".join(sorted(claim_negations)) or "(none)",
+            ", ".join(sorted(passage_negations)) or "(none)",
+        ))
+    return " ".join(reasons)
+
+
 def check(reference: str, answer: str) -> List[Dict[str, object]]:
     """Return one verdict per answer sentence, in input order.
 
     'supported' requires a complete normalized reference-sentence match.
+    'contradicted' flags differing number sets or negation in related sentences.
     'uncertain' means related wording exists, but support is not established.
     'not_supported' means no sufficiently related evidence was found, not false.
 
@@ -79,12 +120,13 @@ def check(reference: str, answer: str) -> List[Dict[str, object]]:
             and scores[best] >= MIN_OVERLAP
             and len(claim_words & words[best]) >= 2
         )
+        contradiction = _contradiction_reason(claim, passages[best]) if related else ""
         results.append({
             "claim": claim,
-            "verdict": "uncertain" if related else "not_supported",
-            # For uncertain claims this is a review candidate, not proof.
+            "verdict": "contradicted" if contradiction else "uncertain" if related else "not_supported",
+            # A related excerpt is a review candidate, not proof.
             "reference_excerpt": passages[best] if related else None,
-            "reason": (
+            "reason": contradiction or (
                 "Related wording found, but support is unverified. Check changed or added details."
                 if related else
                 "No sufficiently similar reference sentence found; this does not prove the claim false."

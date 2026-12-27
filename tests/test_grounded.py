@@ -12,6 +12,30 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class GroundingTests(unittest.TestCase):
+    def test_contradiction_signals(self):
+        pairs = [
+            ("Refunds take three days.", "Refunds take 5 days.", "Number differs"),
+            ("The return shipping fee is $3.50.", "The return shipping fee is $350.", "Number differs"),
+            ("Final-sale items cannot be returned.", "Final-sale items can be returned.", "Polarity differs"),
+        ]
+        for reference, answer, signal in pairs:
+            with self.subTest(answer=answer):
+                result = check(reference, answer)[0]
+                self.assertEqual(result["verdict"], "contradicted")
+                self.assertEqual(result["reference_excerpt"], reference)
+                self.assertIn(signal, result["reason"])
+
+    def test_equivalent_numbers_and_negation_do_not_conflict(self):
+        pairs = [
+            ("Refunds take three days.", "Refunds take 3 days."),
+            ("The return shipping fee is $3.50.", "The return shipping fee is $3.5."),
+            ("Final-sale items cannot be returned.", "Final-sale items can not be returned."),
+            ("Final-sale items can't be returned.", "Final-sale items can’t be returned."),
+        ]
+        for reference, answer in pairs:
+            with self.subTest(answer=answer):
+                self.assertEqual(check(reference, answer)[0]["verdict"], "uncertain")
+
     def test_three_examples(self):
         reference = (ROOT / "examples/policy.txt").read_text(encoding="utf-8")
         cases = json.loads((ROOT / "examples/cases.json").read_text(encoding="utf-8"))
@@ -59,7 +83,7 @@ class GroundingTests(unittest.TestCase):
     def test_empty_inputs(self):
         self.assertEqual(check("Policy.", " \n "), [])
         self.assertEqual(report("Policy.", "")["summary"], {
-            "supported": 0, "not_supported": 0, "uncertain": 0
+            "supported": 0, "not_supported": 0, "uncertain": 0, "contradicted": 0
         })
         result = check("", "Shipping is free.")[0]
         self.assertEqual(result["verdict"], "not_supported")
@@ -86,7 +110,7 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["summary"], {
-            "supported": 1, "not_supported": 1, "uncertain": 1
+            "supported": 1, "not_supported": 1, "uncertain": 1, "contradicted": 0
         })
 
     def test_invalid_arguments_and_missing_file(self):
