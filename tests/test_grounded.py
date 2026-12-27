@@ -74,6 +74,23 @@ class GroundingTests(unittest.TestCase):
             "The fee is $3.50 and includes packaging.", "Returns require a receipt."
         ])
 
+    def test_abbreviations_do_not_end_claims(self):
+        examples = [
+            "Items can be returned within 30 days, e.g. shoes.",
+            "Return unused items, i.e. unworn items.",
+            "Shoes, shirts, etc. can be returned.",
+            "Compare delivery vs. collection costs.",
+            "Mr. Smith pays return shipping costs.",
+            "Mrs. Smith pays return shipping costs.",
+            "Dr. Smith pays return shipping costs.",
+            "Order No. 12 is eligible.",
+        ]
+        for sentence in examples:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(split_claims(sentence + " Refunds take five days."), [
+                    sentence, "Refunds take five days."
+                ])
+
     def test_best_passage_is_selected(self):
         reference = "Refunds take seven days. Customers pay return shipping costs."
         result = check(reference, "Customers pay all return shipping costs.")[0]

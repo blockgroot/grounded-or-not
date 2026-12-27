@@ -25,16 +25,28 @@ NUMBER_WORDS = dict(zip(
 NEGATIONS = frozenset(
     "not no never cannot can't won't isn't aren't doesn't don't without".split()
 )
+ABBREVIATIONS = frozenset("e.g. i.e. etc. vs. mr. mrs. dr. no.".split())
 
 
 def split_claims(text: str) -> List[str]:
     """Treat each sentence or nonempty line as one claim, preserving its wording.
 
     Do not split on 'and': that can detach conditions from the facts they limit.
-    This intentionally small splitter does not handle abbreviations or quotations.
+    Recognize a few common abbreviations; quotations still need manual review.
     """
-    parts = re.split(r"(?<=[.!?])\s+|\n+", text.strip())
-    return [part.strip() for part in parts if part.strip()]
+    claims = []
+    start = 0
+    for boundary in re.finditer(r"(?<=[.!?])\s+|\n+", text):
+        part = text[start:boundary.start()].strip()
+        if part and part.rsplit(None, 1)[-1].casefold() in ABBREVIATIONS:
+            continue
+        if part:
+            claims.append(part)
+        start = boundary.end()
+    tail = text[start:].strip()
+    if tail:
+        claims.append(tail)
+    return claims
 
 
 def _normalize(text: str) -> str:
