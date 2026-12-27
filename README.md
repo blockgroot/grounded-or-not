@@ -38,7 +38,7 @@ print([result["verdict"] for result in results])
 | Verdict | Meaning |
 | --- | --- |
 | `supported` | The entire sentence matches a reference sentence, ignoring capitalization, whitespace, and an optional final period. |
-| `contradicted` | A related reference sentence has a different set of numbers, or only one side has negation. This is a heuristic flag, not semantic proof. |
+| `contradicted` | Each related sentence has a number absent from the other, or only one side has negation. This is a heuristic flag, not semantic proof. |
 | `uncertain` | Related wording was found, but the whole claim could not be verified. The excerpt is a candidate for human review, not proof. |
 | `not_supported` | No sufficiently similar reference sentence was found. This is a lack-of-evidence result, not a claim that the statement is false. |
 
@@ -57,7 +57,7 @@ The bundled policy covers returns and refunds. The examples in `examples/cases.j
 1. Split the answer and reference at sentence boundaries or newlines, preserving common abbreviations (`e.g.`, `i.e.`, `etc.`, `vs.`, `Mr.`, `Mrs.`, `Dr.`). Each resulting unit is treated as a claim. Compound sentences remain together so conditions are not casually detached from claims. Answer sentences with no content words, such as “Yes!” and “Sure.”, and standalone “No.” replies are dropped. Negation inside a substantive claim is preserved.
 2. Look for a complete normalized sentence match. Substring matches never establish support: “Items can be returned” is not automatically supported by “Unused items can be returned.” Numbers, negation, punctuation inside sentences, and word order are preserved.
 3. Otherwise retrieve the reference sentence with the highest Jaccard overlap of content-word sets, excluding common stop words. At least two shared content words and overlap of at least `0.3` make the sentences related; otherwise return `not_supported`. These are simple, uncalibrated retrieval heuristics, not confidence scores.
-4. For related sentences, return `contradicted` if both contain numbers and their value sets differ, or if exactly one contains a negation. Numbers include digits, decimals, and words one through twelve; `three` and `3` are equivalent. Negations are `not`, `no`, `never`, `cannot`, `can't`, `won't`, `isn't`, `aren't`, `doesn't`, `don't`, and `without`; `can not` is normalized to `cannot` for this check. Reasons identify the signal and values. Otherwise return `uncertain`: a number present only in the answer is an added detail, not a number conflict.
+4. For related sentences, return `contradicted` if each side has a number the other lacks, or if exactly one contains a negation. Numbers include digits, decimals, and words one through twelve; `three` and `3` are equivalent. Adding a number alongside matching numbers (such as `{30, 5}` versus `{30}`) is an unverified detail, not a number conflict; replacing `30` with `90` is a conflict. Negations are `not`, `no`, `never`, `cannot`, `can't`, `won't`, `isn't`, `aren't`, `doesn't`, `don't`, and `without`; `can not` is normalized to `cannot` for this check. Reasons identify the signal and values. Otherwise return `uncertain`.
 
 `supported` deliberately requires an exact normalized match: lexical similarity cannot reliably distinguish an acceptable paraphrase from a dropped qualifier, so precision takes priority over recall.
 

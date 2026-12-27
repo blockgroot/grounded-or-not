@@ -81,7 +81,7 @@ def _contradiction_reason(claim: str, passage: str) -> str:
     """Signals for related sentences only; these do not model semantic scope."""
     reasons = []
     claim_numbers, passage_numbers = _numbers(claim), _numbers(passage)
-    if claim_numbers and passage_numbers and claim_numbers != passage_numbers:
+    if (claim_numbers - passage_numbers) and (passage_numbers - claim_numbers):
         claim_values = ", ".join(format(n.normalize(), "f") for n in sorted(claim_numbers))
         passage_values = ", ".join(format(n.normalize(), "f") for n in sorted(passage_numbers))
         reasons.append("Number differs: answer says {}; reference says {}.".format(
@@ -100,7 +100,7 @@ def check(reference: str, answer: str) -> List[Dict[str, object]]:
     """Return one verdict per answer sentence, in input order.
 
     'supported' requires a complete normalized reference-sentence match.
-    'contradicted' flags differing number sets or negation in related sentences.
+    'contradicted' flags unmatched numbers on both sides or differing negation.
     'uncertain' means related wording exists, but support is not established.
     'not_supported' means no sufficiently related evidence was found, not false.
 

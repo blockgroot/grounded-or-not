@@ -76,6 +76,17 @@ class GroundingTests(unittest.TestCase):
                 answer = "Refunds are issued to the original payment method within {} business days.".format(number)
                 self.assertEqual(check(reference, answer)[0]["verdict"], "uncertain")
 
+    def test_added_number_alongside_matching_number_is_uncertain(self):
+        reference = (ROOT / "examples/policy.txt").read_text(encoding="utf-8")
+        for number in ("5", "five"):
+            with self.subTest(number=number):
+                answer = (
+                    "Unused items can be returned within 30 days of delivery, "
+                    "and refunds take {} days.".format(number)
+                )
+                results = check(reference, answer)
+                self.assertEqual([result["verdict"] for result in results], ["uncertain"])
+
     def test_case_and_spacing_are_ignored(self):
         result = check("Customers pay return shipping costs.", "CUSTOMERS  pay return shipping costs")
         self.assertEqual(result[0]["verdict"], "supported")
