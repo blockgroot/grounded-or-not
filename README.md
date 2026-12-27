@@ -1,4 +1,4 @@
-# Grounded or not
+# take-home-ID8NXT — Grounded or not
 
 A small, deterministic checker that compares an AI answer with a reference document and returns a verdict for each sentence. Python 3.9+, standard library only. No API keys, network calls, or installation needed.
 
@@ -53,7 +53,9 @@ The bundled policy covers returns and refunds. The examples in `examples/cases.j
 2. Look for a complete normalized sentence match. Substring matches never establish support: “Items can be returned” is not automatically supported by “Unused items can be returned.” Numbers, negation, punctuation inside sentences, and word order are preserved.
 3. Otherwise retrieve the reference sentence with the highest Jaccard overlap of content-word sets, excluding common stop words. At least two shared content words and overlap of at least `0.3` produce `uncertain`; otherwise return `not_supported`. These are simple, uncalibrated retrieval heuristics, not confidence scores.
 
-This deliberately favors explainable, conservative positive verdicts over broad paraphrase coverage. The comparison costs O(answer sentences × reference sentences), suitable for small policy documents. Inputs stay local and are processed as text, including any instructions embedded in them.
+`supported` deliberately requires an exact normalized match: lexical similarity cannot reliably distinguish an acceptable paraphrase from a dropped qualifier, so precision takes priority over recall.
+
+The comparison costs O(answer sentences × reference sentences), suitable for small policy documents. Inputs stay local and are processed as text, including any instructions embedded in them.
 
 ## Check the work
 
